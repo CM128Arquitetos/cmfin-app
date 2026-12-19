@@ -1,3 +1,4 @@
+<!-- CMFin V59.70.19 - Pastas opcionais em Gastos Fixos e Variáveis -->
 <!-- CMFin V59.70.18 - cores individuais nas opções do seletor original de terceiros -->
 <!-- CMFin V59.70.17 - Forma original restaurada; somente cor do valor selecionado, opções neutras -->
 <!-- CMFin V59.70.14 - Gastos por Terceiros: cores de bancos/cartões padronizadas com Fixos e Variáveis -->
@@ -9760,7 +9761,8 @@ body.ello-modo-trocando .module.active{min-height:70vh;}
               <div class="summary-mini"><div class="label">Pendente</div><div class="value" id="fixosPendentes">R$ 0,00</div></div>
             </div>
 
-            <div class="finance-table-wrap standard-table-wrap">
+            <div id="cmfp-fixos" class="cmfp-host"></div>
+<div class="finance-table-wrap standard-table-wrap">
               <table class="finance-standard-table gastos-fixos-table">
                 <thead>
                   <tr>
@@ -9838,7 +9840,8 @@ body.ello-modo-trocando .module.active{min-height:70vh;}
             <div class="summary-mini"><div class="label">Pendente</div><div class="value" id="variaveisPendentes">R$ 0,00</div></div>
           </div>
 
-          <div class="finance-table-wrap standard-table-wrap">
+          <div id="cmfp-variaveis" class="cmfp-host"></div>
+<div class="finance-table-wrap standard-table-wrap">
             <table class="finance-standard-table gastos-variaveis-table">
               <thead>
                 <tr>
@@ -11322,7 +11325,8 @@ body.ello-modo-trocando .module.active{min-height:70vh;}
               </div>
 
               <div><label>Status</label><select id="fixoStatus"><option value="Pendente">Pendente</option><option value="Pago">Pago</option><option value="NaoIncluir">Não incluir</option></select></div>
-              <input type="hidden" id="fixoEditId" />
+              <div><label>Pasta (opcional)</label><select id="cmfpFixo"><option value="">Sem pasta</option></select></div>
+<input type="hidden" id="fixoEditId" />
             </div>
             <div class="actions" style="margin-top:16px;">
               <button class="btn btn-secondary" onclick="fecharModais()">Cancelar</button>
@@ -11485,7 +11489,8 @@ body.ello-modo-trocando .module.active{min-height:70vh;}
         </div>
 
         <div><label>Status</label><select id="varStatus"><option value="Pendente">Pendente</option><option value="Pago">Pago</option><option value="NaoIncluir">Não incluir</option></select></div>
-        <input type="hidden" id="varEditId" />
+        <div><label>Pasta (opcional)</label><select id="cmfpVar"><option value="">Sem pasta</option></select></div>
+<input type="hidden" id="varEditId" />
       </div>
       <div class="actions" style="margin-top:16px;">
         <button class="btn btn-secondary" onclick="fecharModais()">Cancelar</button>
@@ -12718,6 +12723,32 @@ body.ello-modo-trocando .module.active{min-height:70vh;}
       return `${a}-${m}-${String(dia).padStart(2,'0')}`;
     }
 
+/* CMFin V59.70.19 — organização opcional por pastas */
+function cmfpList(tipo){const x=configuracoes?.cmfinPastas?.[tipo];return Array.isArray(x)?x:[];}
+function cmfpArr(tipo){return tipo==='fixos'?gastosFixos:gastosVariaveis;}
+function cmfpState(){return window.__cmfpState||(window.__cmfpState={});}
+function cmfpUI(tipo){const k=modoAtual+':'+tipo;return cmfpState()[k]||(cmfpState()[k]={active:'all',expanded:false,manage:false,select:false,ids:new Set()});}
+function cmfpId(tipo,item){return cmfpList(tipo).some(f=>f.id===item?.cmfinPastaId)?item.cmfinPastaId:'';}
+function cmfpActive(tipo){let u=cmfpUI(tipo);if(u.active!=='all'&&u.active!==''&&!cmfpList(tipo).some(f=>f.id===u.active))u.active='all';return u.active;}
+function cmfpFilter(tipo,lista){let a=cmfpActive(tipo);return a==='all'?lista:lista.filter(i=>cmfpId(tipo,i)===a);}
+function cmfpRender(tipo){return tipo==='fixos'?renderizarFixos():renderizarVariaveis();}
+function cmfpFill(tipo,val){let el=document.getElementById(tipo==='fixos'?'cmfpFixo':'cmfpVar');if(!el)return;el.replaceChildren(new Option('Sem pasta',''));cmfpList(tipo).filter(f=>!f.archived||f.id===val).forEach(f=>el.add(new Option(f.name+(f.archived?' (arquivada)':''),f.id)));el.value=val||'';}
+function cmfpField(tipo){return document.getElementById(tipo==='fixos'?'cmfpFixo':'cmfpVar')?.value||'';}
+function cmfpDefault(tipo){let a=cmfpActive(tipo);return cmfpList(tipo).some(f=>f.id===a&&!f.archived)?a:'';}
+function cmfpAssign(tipo,ids,folder){const list=cmfpArr(tipo),wanted=new Set(ids.map(String));const groups=new Set(tipo==='variaveis'?list.filter(i=>wanted.has(String(i.id))&&i.compraId!=null).map(i=>String(i.compraId)):[]);list.forEach(i=>{if(wanted.has(String(i.id))||(tipo==='variaveis'&&i.compraId!=null&&groups.has(String(i.compraId))))i.cmfinPastaId=folder;});}
+function cmfpPersist(tipo){salvarDados();cmfpRender(tipo);}
+function cmfpEl(tag,cls,text){let e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+function cmfpBtn(text,fn,cls=''){let b=cmfpEl('button','cmfp-btn '+cls,text);b.type='button';b.onclick=fn;return b;}
+function cmfpIcon(f){let e=cmfpEl('span','cmfp-icon');e.style.color=/^#[0-9a-f]{6}$/i.test(f?.color||'')?f.color:'#19745a';if(/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(f?.image||'')||/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(f?.image||'')){let img=cmfpEl('img');img.src=f.image;img.alt='';e.append(img);}else e.textContent=f?.icon||'📁';return e;}
+function cmfpOptions(tipo,select,val,archived=false){select.replaceChildren(new Option('Sem pasta',''));cmfpList(tipo).filter(f=>archived||!f.archived||f.id===val).forEach(f=>select.add(new Option(f.name,f.id)));select.value=val||'';}
+function cmfpBar(tipo,base){const host=document.getElementById('cmfp-'+tipo);if(!host)return;let u=cmfpUI(tipo),a=cmfpActive(tipo),list=cmfpList(tipo);host.replaceChildren();let top=cmfpEl('div','cmfp-top');top.append(cmfpEl('strong','','Minhas pastas'),cmfpEl('span','cmfp-spacer'));top.append(cmfpBtn(u.expanded?'Recolher ▴':'Ver totais ▾',()=>{u.expanded=!u.expanded;cmfpRender(tipo);}),cmfpBtn(u.manage?'Fechar gestão':'Gerenciar',()=>{u.manage=!u.manage;cmfpRender(tipo);}),cmfpBtn('+ Nova pasta',()=>cmfpDialog(tipo),'cmfp-primary'));host.append(top);let tabs=cmfpEl('div','cmfp-tabs');let entries=[{id:'all',name:'Todos os gastos',icon:'▦'},{id:'',name:'Sem pasta',icon:'📂'},...list.filter(f=>!f.archived||u.manage||f.id===a)];entries.forEach(f=>{let items=f.id==='all'?base:base.filter(i=>cmfpId(tipo,i)===f.id);let b=cmfpBtn('',()=>{u.active=f.id;u.ids.clear();cmfpRender(tipo);},'cmfp-tab'+(a===f.id?' cmfp-active':''));b.setAttribute('aria-pressed',String(a===f.id));b.append(cmfpIcon(f),cmfpEl('span','',f.name+(f.archived?' · Arquivada':'')));if(u.expanded){let meta=cmfpEl('span','cmfp-meta',moeda(items.reduce((s,i)=>s+Number(i.valor||0),0))+' · '+items.length+' registros');b.append(meta);}tabs.append(b);});host.append(tabs);if(u.manage){let panel=cmfpEl('div','cmfp-manage');list.forEach((f,index)=>{let r=cmfpEl('div','cmfp-manage-row');r.append(cmfpIcon(f),cmfpEl('strong','',f.name),cmfpEl('span','cmfp-spacer'));r.append(cmfpBtn('↑',()=>cmfpOrder(tipo,index,-1)),cmfpBtn('↓',()=>cmfpOrder(tipo,index,1)),cmfpBtn('Editar',()=>cmfpDialog(tipo,f)),cmfpBtn(f.archived?'Restaurar':'Arquivar',()=>{f.archived=!f.archived;if(f.archived&&u.active===f.id)u.active='all';cmfpPersist(tipo);}),cmfpBtn('Excluir',()=>{if(!confirm('Excluir esta pasta? Nenhum gasto será excluído.'))return;cmfpArr(tipo).forEach(i=>{if(i.cmfinPastaId===f.id)i.cmfinPastaId='';});list.splice(index,1);cmfpPersist(tipo);},'cmfp-danger'));panel.append(r);});host.append(panel);}let bulk=cmfpEl('div','cmfp-bulk');bulk.append(cmfpBtn(u.select?'Cancelar seleção':'Organizar gastos',()=>{u.select=!u.select;u.ids.clear();cmfpRender(tipo);}));if(u.select){let visible=cmfpFilter(tipo,base);bulk.append(cmfpBtn('Selecionar todos',()=>{visible.forEach(i=>u.ids.add(String(i.id)));cmfpRender(tipo);}),cmfpEl('span','',u.ids.size+' selecionados'));let sel=cmfpEl('select');cmfpOptions(tipo,sel,'');bulk.append(sel,cmfpBtn('Mover para pasta',()=>{if(!u.ids.size)return;if(!confirm('Mover os registros selecionados? Compras parceladas serão movidas por inteiro.'))return;cmfpAssign(tipo,[...u.ids],sel.value);u.ids.clear();u.select=false;cmfpPersist(tipo);},'cmfp-primary'));}host.append(bulk);}
+function cmfpOrder(tipo,i,d){let l=cmfpList(tipo),j=i+d;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];cmfpPersist(tipo);}
+function cmfpInline(tipo,item){let u=cmfpUI(tipo),f=cmfpList(tipo).find(x=>x.id===cmfpId(tipo,item));let esc=CMFin.UI.escapeHTML;let text=f?f.name:'Pasta';return `<div class="cmfp-inline">${u.select?`<input type="checkbox" aria-label="Selecionar gasto para pasta" ${u.ids.has(String(item.id))?'checked':''} onchange="cmfpCheck('${tipo}',${Number(item.id)},this.checked)">`:''}<button type="button" class="cmfp-link" onclick="cmfpMoveDialog('${tipo}',${Number(item.id)})" title="Alterar pasta">📁 ${esc(text)}</button></div>`;}
+function cmfpCheck(tipo,id,checked){let u=cmfpUI(tipo);if(checked)u.ids.add(String(id));else u.ids.delete(String(id));cmfpRender(tipo);}
+function cmfpModal(title){let d=cmfpEl('dialog','cmfp-dialog');let head=cmfpEl('div','cmfp-top');head.append(cmfpEl('h3','',title),cmfpEl('span','cmfp-spacer'),cmfpBtn('×',()=>d.close()));d.append(head);d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();return d;}
+function cmfpMoveDialog(tipo,id){let item=cmfpArr(tipo).find(i=>String(i.id)===String(id));if(!item)return;let d=cmfpModal('Mover para pasta');d.append(cmfpEl('p','','Escolha a pasta. Todas as parcelas da compra serão vinculadas juntas.'));let sel=cmfpEl('select');cmfpOptions(tipo,sel,cmfpId(tipo,item));d.append(sel,cmfpBtn('Salvar',()=>{cmfpAssign(tipo,[id],sel.value);d.close();cmfpPersist(tipo);},'cmfp-primary'));}
+function cmfpDialog(tipo,old){let d=cmfpModal(old?'Editar pasta':'Nova pasta'),name=cmfpEl('input'),color=cmfpEl('input'),icons=cmfpEl('div','cmfp-icons'),preview=cmfpEl('div','cmfp-preview'),status=cmfpEl('small'),file=cmfpEl('input'),drop=cmfpEl('div','cmfp-drop');name.maxLength=60;name.placeholder='Ex.: Minha casa';name.value=old?.name||'';color.type='color';color.value=old?.color||'#19745a';let icon=old?.icon||'📁',image=old?.image||'',busy=false;let update=()=>{preview.replaceChildren(cmfpIcon({icon,image,color:color.value}),cmfpEl('strong','',name.value||'Nova pasta'));};name.oninput=color.oninput=update;d.append(cmfpEl('label','','Nome da pasta'),name,cmfpEl('label','','Cor'),color,cmfpEl('label','','Ícones do sistema'));['📁','🏠','🚗','🏍️','✈️','💼','🛒','❤️','🎓','🐾','🔧','💻','🎁','🍴'].forEach(x=>icons.append(cmfpBtn(x,()=>{icon=x;image='';update();})));d.append(icons,cmfpEl('label','','Imagem personalizada (PNG ou WebP)'));file.type='file';file.accept='image/png,image/webp';drop.tabIndex=0;drop.append(cmfpEl('strong','','Arraste ou cole a imagem aqui (Ctrl + V)'),file,status);async function read(f){if(!f||busy)return;if(!['image/png','image/webp'].includes(f.type)||f.size>5*1024*1024){status.textContent='Use PNG ou WebP de até 5 MB.';return;}busy=true;status.textContent='Processando imagem…';try{let bm=await createImageBitmap(f);let c=document.createElement('canvas'),r=Math.min(1,128/Math.max(bm.width,bm.height));c.width=Math.max(1,Math.round(bm.width*r));c.height=Math.max(1,Math.round(bm.height*r));c.getContext('2d').drawImage(bm,0,0,c.width,c.height);bm.close();let next=c.toDataURL('image/webp',.82);if(next.length>120000)throw Error('Imagem muito grande');image=next;status.textContent='Imagem pronta. Transparência preservada.';update();}catch(e){status.textContent='Não foi possível carregar a imagem.';}finally{busy=false;}}file.onchange=()=>read(file.files[0]);drop.ondragover=e=>e.preventDefault();drop.ondrop=e=>{e.preventDefault();read(e.dataTransfer.files[0]);};drop.onpaste=e=>{let f=[...e.clipboardData.items].find(i=>i.kind==='file');if(f){e.preventDefault();read(f.getAsFile());}};d.append(drop,cmfpBtn('Remover imagem',()=>{image='';file.value='';update();}),preview);d.append(cmfpBtn('Salvar pasta',()=>{if(busy)return;let n=name.value.trim();if(!n){name.focus();return;}if(cmfpList(tipo).some(f=>f.id!==old?.id&&f.name.toLocaleLowerCase('pt-BR')===n.toLocaleLowerCase('pt-BR'))){alert('Já existe uma pasta com este nome.');return;}configuracoes.cmfinPastas=configuracoes.cmfinPastas||{};let list=configuracoes.cmfinPastas[tipo]||(configuracoes.cmfinPastas[tipo]=[]);let obj={id:old?.id||('p'+Date.now().toString(36)+Math.random().toString(36).slice(2,9)),name:n,color:color.value,icon,image,archived:old?.archived||false};if(old)Object.assign(old,obj);else list.push(obj);d.close();cmfpPersist(tipo);},'cmfp-primary'));update();}
+
     function criarDadosVazios() {
       return {
         categorias: [...categoriasPadrao],
@@ -12773,6 +12804,7 @@ body.ello-modo-trocando .module.active{min-height:70vh;}
     }
 
     function aplicarSnapshot(dados) {
+      window.__cmfpState={};
       const base = CMFin.Data.normalizeSnapshot(dados || criarDadosVazios());
 
       categorias = base.categorias || [...categoriasPadrao];
@@ -14593,6 +14625,7 @@ body.ello-modo-trocando .module.active{min-height:70vh;}
 
     function limparFormularioGastoFixo() {
       document.getElementById("fixoEditId").value = "";
+      cmfpFill("fixos",cmfpDefault("fixos"));
       document.getElementById("fixoEditId").dataset.mesComprovante = "";
       document.getElementById("fixoNome").value = "";
       document.getElementById("fixoValor").value = "";
@@ -14644,6 +14677,7 @@ body.ello-modo-trocando .module.active{min-height:70vh;}
       if (!item) return;
 
       document.getElementById("fixoEditId").value = item.id;
+      cmfpFill("fixos",cmfpId("fixos",item));
       document.getElementById("fixoEditId").dataset.mesComprovante = mesParaComprovante(mesEdicao || item.mesReferencia || item.mesInicial || mesAtual());
       document.getElementById("fixoNome").value = item.nome || "";
       document.getElementById("fixoValor").value = moeda(item.valor || 0);
@@ -14712,6 +14746,7 @@ body.ello-modo-trocando .module.active{min-height:70vh;}
       const mesComprovanteFixo = editId ? (document.getElementById("fixoEditId")?.dataset?.mesComprovante || mesReferencia) : mesReferencia;
 
       const payload = {
+        cmfinPastaId: cmfpField("fixos"),
         nome,
         categoria: document.getElementById("fixoCategoria").value,
         tipologia: document.getElementById("fixoTipologia")?.value || tipologiaPorCategoria(document.getElementById("fixoCategoria").value),
@@ -15180,6 +15215,7 @@ body.ello-modo-trocando .module.active{min-height:70vh;}
 
     function limparFormularioGastoVariavel() {
       document.getElementById("varEditId").value = "";
+      cmfpFill("variaveis",cmfpDefault("variaveis"));
       if (typeof setValorData === "function") setValorData("varData", hoje()); else document.getElementById("varData").value = hoje();
       if (document.getElementById("varVencimento")) { if (typeof setValorData === "function") setValorData("varVencimento", ""); else document.getElementById("varVencimento").value = ""; document.getElementById("varVencimento").dataset.autoCartao = "0"; }
       document.getElementById("varDescricao").value = "";
@@ -15228,6 +15264,7 @@ body.ello-modo-trocando .module.active{min-height:70vh;}
       if (!item) return;
 
       document.getElementById("varEditId").value = item.id;
+      cmfpFill("variaveis",cmfpId("variaveis",item));
       if (typeof setValorData === "function") setValorData("varData", item.dataCompra || item.data || hoje()); else document.getElementById("varData").value = item.dataCompra || item.data || hoje();
       if (document.getElementById("varVencimento")) { const vencVarEdit = item.vencimento || dataVencimentoVariavel(item) || ""; if (typeof setValorData === "function") setValorData("varVencimento", vencVarEdit); else document.getElementById("varVencimento").value = vencVarEdit; }
       document.getElementById("varDescricao").value = item.descricao || "";
@@ -15339,6 +15376,7 @@ body.ello-modo-trocando .module.active{min-height:70vh;}
       if (!descricao || !valorTotal) return alert("Preencha Descrição e Valor.");
 
       const base = {
+        cmfinPastaId: cmfpField("variaveis"),
         descricao,
         descricaoServico,
         categoria: document.getElementById("varCategoria").value,
@@ -15378,6 +15416,7 @@ body.ello-modo-trocando .module.active{min-height:70vh;}
           return atualizado;
         });
 
+        cmfpAssign("variaveis",[editId],base.cmfinPastaId);
         salvarDados();
         fecharModais();
         limparFormularioGastoVariavel();
@@ -17983,6 +18022,7 @@ Os outros lançamentos não serão alterados.`;
     }
 
     function limparFiltrosFixos() {
+      cmfpUI("fixos").active="all"; cmfpUI("fixos").ids.clear();
       const banco = document.getElementById("filtroFixoBanco");
       const categoria = document.getElementById("filtroFixoCategoria");
       const ordem = document.getElementById("ordemFixoValor");
@@ -18320,7 +18360,9 @@ Os outros lançamentos não serão alterados.`;
       atualizarFiltrosFixos();
       const mes = obterMesReferenciaFiltro("filtroFixo");
       const listaMesBase = gastosFixosDoMes(mes);
-      const listaMes = aplicarFiltrosFixos(listaMesBase);
+      const cmfpBase = aplicarFiltrosFixos(listaMesBase);
+      cmfpBar("fixos",cmfpBase);
+      const listaMes = cmfpFilter("fixos",cmfpBase);
       const total = listaMes.reduce((a,i)=>a+i.valor,0);
       const pago = listaMes.filter(i=>statusFixoNoMes(i, mes)==="Pago").reduce((a,i)=>a+i.valor,0);
       const pend = total - pago;
@@ -18339,7 +18381,7 @@ Os outros lançamentos não serão alterados.`;
         const infoParcela = parcelaFixaAtual(i, mes);
         tbody.innerHTML += `
           <tr>
-            <td><div class="cmfin-inline-name-badge"><strong>${i.nome}</strong>${typeof cmfinPagadorBadgeFixo==="function"?cmfinPagadorBadgeFixo(i, mes):""}</div>${infoParcela ? `<button type="button" class="parcel-inline-btn" style="${estiloParcelaMarca(i.banco)}" title="Alterar parcela deste mês sem abrir edição" onclick="alterarParcelaFixaInline(${i.id}, '${mes}')">Parcela ${infoParcela}</button>` : ""}${i.banco ? `<div class="muted cmfin-bank-line">${nomeMarcaColorido(i.banco)}</div>` : ""}${linkBoleto(obterBoletoDoItem(i, mes), i.id, mes)}${linkComprovante(obterComprovanteDoItem(i, "fixos", mes), "fixos", i.id, mes)}</td>
+            <td><div class="cmfin-inline-name-badge"><strong>${i.nome}</strong>${typeof cmfinPagadorBadgeFixo==="function"?cmfinPagadorBadgeFixo(i, mes):""}</div>${cmfpInline("fixos",i)}${infoParcela ? `<button type="button" class="parcel-inline-btn" style="${estiloParcelaMarca(i.banco)}" title="Alterar parcela deste mês sem abrir edição" onclick="alterarParcelaFixaInline(${i.id}, '${mes}')">Parcela ${infoParcela}</button>` : ""}${i.banco ? `<div class="muted cmfin-bank-line">${nomeMarcaColorido(i.banco)}</div>` : ""}${linkBoleto(obterBoletoDoItem(i, mes), i.id, mes)}${linkComprovante(obterComprovanteDoItem(i, "fixos", mes), "fixos", i.id, mes)}</td>
             <td>
               ${categoriaSaidaSelect("fixos", i.id, i.categoria)}
               <div class="typology-cell">${tipologiaSaidaSelect("fixos", i.id, i.tipologia, i.categoria)}</div>
@@ -18384,6 +18426,7 @@ Os outros lançamentos não serão alterados.`;
     }
 
     function limparFiltrosVariaveis() {
+      cmfpUI("variaveis").active="all"; cmfpUI("variaveis").ids.clear();
       const banco = document.getElementById("filtroVariavelBanco");
       const categoria = document.getElementById("filtroVariavelCategoria");
       const ordem = document.getElementById("ordemVariavelValor");
@@ -18538,7 +18581,9 @@ Os outros lançamentos não serão alterados.`;
 
       const mes = obterMesReferenciaFiltro("filtroVariavel");
       const listaMesBase = gastosVariaveisDoMes(mes);
-      const listaFiltrada = aplicarFiltrosVariaveis(listaMesBase);
+      const cmfpBase = aplicarFiltrosVariaveis(listaMesBase);
+      cmfpBar("variaveis",cmfpBase);
+      const listaFiltrada = cmfpFilter("variaveis",cmfpBase);
       atualizarResumoVariaveis(listaFiltrada);
 
       if (!gastosVariaveis.length) {
@@ -18558,7 +18603,7 @@ Os outros lançamentos não serão alterados.`;
               <div style="display:flex; align-items:${i.descricaoServico ? 'flex-start' : 'center'}; gap:8px; min-height:42px;">
                 <button type="button" class="drag-handle" draggable="true" ondragstart="iniciarArrastoGastoVariavel(event, ${i.id})" ondragend="finalizarArrastoGastoVariavel()" title="Clique e arraste para reposicionar na Ordem Manual / Cadastro" aria-label="Arrastar gasto para reordenar" style="margin-top:${i.descricaoServico ? '2px' : '0'};"><span class="drag-grip">⋮⋮</span></button>
                 <div style="display:flex; flex-direction:column; justify-content:center; min-height:28px;">
-                  <div class="cmfin-inline-name-badge"><strong>${i.descricao}</strong>${typeof cmfinPagadorBadgeVariavel==="function"?cmfinPagadorBadgeVariavel(i):""}</div>
+                  <div class="cmfin-inline-name-badge"><strong>${i.descricao}</strong>${typeof cmfinPagadorBadgeVariavel==="function"?cmfinPagadorBadgeVariavel(i):""}</div>${cmfpInline("variaveis",i)}
                   ${i.descricaoServico ? `<div class="muted"><strong>Serviço:</strong> ${i.descricaoServico}</div>` : ""}
                   ${linkBoleto(obterBoletoDoItem(i, mesReferenciaVariavel(i)), i.id, mesReferenciaVariavel(i), "boletosVariaveis")}
                   ${linkComprovante(i.comprovante, "variaveis", i.id)}
@@ -26023,6 +26068,10 @@ Os outros lançamentos não serão alterados.`;
 
 
 
+<style id="cmfin-v597019-pastas">
+.cmfp-host{margin:10px 0;padding:10px 12px;border:1px solid #dce7e3;border-radius:14px;background:#fff;color:#183c33}.cmfp-top,.cmfp-tabs,.cmfp-bulk,.cmfp-manage-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.cmfp-spacer{flex:1}.cmfp-tabs{margin:8px 0}.cmfp-btn{font:inherit;font-size:12px;font-weight:650;background:#fff;border:1px solid #dce5e1;border-radius:8px;padding:6px 10px;color:#214139;cursor:pointer}.cmfp-btn:hover{background:#eff7f3}.cmfp-primary{background:#145c46;color:white;border-color:#145c46}.cmfp-primary:hover{background:#104b39}.cmfp-danger{color:#c93838}.cmfp-tab{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:34px}.cmfp-active{background:#e7f4ed;border-color:#19745a;box-shadow:inset 0 0 0 1px #19745a}.cmfp-icon{display:inline-flex;align-items:center;justify-content:center;font-size:18px;width:25px;height:25px;flex-shrink:0}.cmfp-icon img{max-width:100%;max-height:100%;object-fit:contain}.cmfp-meta{flex-basis:100%;font-size:11px;color:#506c62;text-align:left}.cmfp-bulk{font-size:12px}.cmfp-manage{border-top:1px solid #e4ebe7;margin:8px 0;padding:5px 0}.cmfp-manage-row{padding:5px 0}.cmfp-inline{display:flex;gap:5px;align-items:center;margin-top:4px}.cmfp-link{font:inherit;font-size:10px;color:#19634e;background:#eff8f3;border:1px solid #dcebe3;border-radius:6px;cursor:pointer;padding:3px 6px;max-width:100%;white-space:normal;text-align:left}.cmfp-inline input{width:15px!important;height:15px!important}.cmfp-dialog{border:1px solid #dce5e1;border-radius:16px;padding:20px;width:min(460px,92vw);max-height:85vh;overflow:auto;color:#183c33;background:white;box-shadow:0 12px 60px #0003;z-index:2147483000}.cmfp-dialog::backdrop{background:#142a2580}.cmfp-dialog>label{display:block;font-size:12px;font-weight:700;margin:10px 0 4px}.cmfp-dialog>input:not([type=color]),.cmfp-dialog>select{width:100%;margin-bottom:8px}.cmfp-dialog h3{margin:0}.cmfp-icons{display:flex;gap:5px;flex-wrap:wrap}.cmfp-drop{display:grid;gap:8px;border:1px dashed #8eaca0;border-radius:10px;padding:12px;margin:8px 0;background:#f8fbf9;font-size:12px}.cmfp-drop input{max-width:100%}.cmfp-preview{display:flex;align-items:center;gap:10px;padding:10px;margin:10px 0;border:1px solid #dce5e1;border-radius:10px}.cmfp-preview .cmfp-icon{width:48px;height:48px;font-size:32px}.cmfp-dialog>.cmfp-primary{display:block;margin:12px 0 0 auto}
+
+</style>
 </body></html>`;
 
     const w=window.open('','_blank');
